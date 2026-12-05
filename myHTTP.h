@@ -168,7 +168,9 @@ void myHTTP_req_end(myHTTP* http) {
 				size_t reasonLen = lineEnd - (secondSpace + 1);
 
 				http->protocol = strndup(lineStart, protocolLen);
-				http->status_code = atoi(strndup(firstSpace + 1, statusLen));
+				char* status_code_str = strndup(firstSpace + 1, statusLen);
+				http->status_code = atoi(status_code_str);
+				free(status_code_str);
 				http->reason_phrase = strndup(secondSpace + 1, reasonLen);
 
 				if (!http->protocol || !http->reason_phrase)
