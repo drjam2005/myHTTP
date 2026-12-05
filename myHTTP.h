@@ -36,6 +36,7 @@ typedef struct {
 
 	// body
 	char* body;
+	size_t body_length;
 } myHTTP;
 
 typedef enum {
@@ -205,6 +206,7 @@ void myHTTP_req_end(myHTTP* http) {
 
 					bodyExists = true;
 					content_length = atoi(value);
+					http->body_length = content_length;
 				}
 
 				// Parse header
