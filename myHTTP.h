@@ -65,6 +65,8 @@ void myHTTP_req_header_end(myHTTP* http);
 void myHTTP_req_body_sized(myHTTP* http, char* data, size_t size);
 void myHTTP_req_body(myHTTP* http, char* data);
 
+void myHTTP_free_res(myHTTP http);
+
 #endif // MY_HTTP_H
 
 /* MY_HTTP_IMPLEMENTATION */ 
@@ -339,4 +341,15 @@ static char *myHTTP_TextFormat(const char *fmt, ...) {
     va_end(args_copy);
     return buf;
 }
+
+void myHTTP_free_res(myHTTP http) {
+	if(http.body) free(http.body);
+	if(http.protocol) free(http.protocol);
+	if(http.reason_phrase) free(http.reason_phrase);
+	for(int i = 0; i < http.header_count; ++i) {
+		free(http.headers[i].key);
+		free(http.headers[i].value);
+	}
+}
+
 #endif
