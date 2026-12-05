@@ -1,2 +1,44 @@
-# myHTTP 
-( Single-Header immediate-style HTTP client)
+# myHTTP (Single-Header immediate-style HTTP client)
+
+Example Usage
+```c
+#define MY_HTTP_IMPLEMENTATION
+#include "myHTTP.h"
+
+int main(void) {
+	myHTTP http = {0};
+	const char* body = "hello po <h1>bro</h1>\n";
+
+    // either initialize connection from library, 
+    // or just do http.socketfd = (your socketFD);
+	myHTTP_init_connection(&http, "127.0.0.1", "6767");
+    // http.socketfd = (mySocketFD);
+
+	myHTTP_req_start(&http, myHTTP_METHOD_GET , "/", "HTTP/1.1"); // start line
+	{
+		myHTTP_req_header(&http, "Hello", "Hi"); // header to send
+		myHTTP_req_header(&http, "Bro", "Yo");   // header to send
+		myHTTP_req_header_content_len(&http, strlen(body)); // optionally pass the Content-Length: (size_t) len
+		myHTTP_req_header_end(&http);            // end with extra "\r\n"
+
+		myHTTP_req_body(&http, (char*)body);     // pass body data
+	}
+	myHTTP_req_end(&http);                       // this then fills the contents within http (see struct definition)
+
+    {
+        // HTTP/1.1 200 OK (Heap Allocated)
+        fprintf(stdout, "%s %d %s\n", http.protocol, http.status_code, http.reason_phrase);
+
+        // Key: Value (Heap Allocated)
+        // ...
+        for(int i = 0; i < http.header_count; ++i)
+            fprintf(stdout, "%s: %s\n", http.headers[i].key, http.headers[i].value);
+
+        // Body (Heap Allocated)
+        if(http.body)
+            fprintf(stdout, "body:\n%s\n", http.body);
+    }
+
+	return 0;
+}
+```
