@@ -9,7 +9,7 @@
 #include <sys/socket.h>
 #include <stdio.h>
 #include <stdbool.h>
-#include <arpa/inet.h>
+#include <netdb.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -52,6 +52,7 @@ static bool myHTTP_send_cstr(myHTTP* http, const char* str);
 const char* myHTTP_method_as_cstr(myHTTP_METHOD method);
 static char *myHTTP_TextFormat(const char *fmt, ...);
 
+// Pass a hostname or IP address and a separate numeric port.
 bool myHTTP_init_connection(myHTTP* http, const char* addr, const char* port);
 bool myHTTP_close_connection(myHTTP* http);
 
@@ -75,43 +76,50 @@ void myHTTP_free_res(myHTTP http);
 bool myHTTP_init_connection(myHTTP* http, const char* address, const char* port) {
     char* end;
     long portNum = strtol(port, &end, 10);
+    http->socketfd = -1;
 
     if (*end != '\0' || portNum < 1 || portNum > 65535) {
         fprintf(stderr, "Invalid port: %s\n", port);
         return false;
     }
 
-    http->socketfd = socket(AF_INET, SOCK_STREAM, 0);
+    char service[6];
+    snprintf(service, sizeof(service), "%u", (unsigned)portNum);
+    struct addrinfo hints = {
+        .ai_family = AF_UNSPEC,
+        .ai_socktype = SOCK_STREAM,
+        .ai_flags = AI_NUMERICSERV,
+    };
+    struct addrinfo* addresses;
+    int result = getaddrinfo(address, service, &hints, &addresses);
+    if (result != 0) {
+        fprintf(stderr, "Could not resolve %s: %s\n", address, gai_strerror(result));
+        return false;
+    }
+
+    int last_error = 0;
+    for (struct addrinfo* addr = addresses; addr; addr = addr->ai_next) {
+        int fd = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
+        if (fd == -1) {
+            last_error = errno;
+            continue;
+        }
+
+        if (connect(fd, addr->ai_addr, addr->ai_addrlen) == 0) {
+            http->socketfd = fd;
+            break;
+        }
+
+        last_error = errno;
+        close(fd);
+    }
+    freeaddrinfo(addresses);
 
     if (http->socketfd == -1) {
-        perror("socket");
+        fprintf(stderr, "Could not connect to %s:%s: %s\n",
+                address, service, strerror(last_error));
         return false;
     }
-
-    struct sockaddr_in addr = {0};
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons((uint16_t)portNum);
-
-    int result = inet_pton(AF_INET, address, &addr.sin_addr);
-
-    if (result != 1) {
-        if (result == 0)
-            fprintf(stderr, "Invalid IPv4 address: %s\n", address);
-        else
-            perror("inet_pton");
-
-        close(http->socketfd);
-        http->socketfd = -1;
-        return false;
-    }
-
-    if (connect(http->socketfd, (struct sockaddr*)&addr, sizeof(addr)) == -1) {
-        perror("connect");
-        close(http->socketfd);
-        http->socketfd = -1;
-        return false;
-    }
-
     return true;
 }
 
@@ -230,9 +238,16 @@ void myHTTP_req_end(myHTTP* http) {
 		}
 	}
 
-	if(bodyExists) {
-		http->body = (char*)malloc(content_length);
-		recvAll(http->socketfd, http->body, content_length, 0);
+	if (bodyExists && content_length >= 0) {
+		http->body = (char*)malloc((size_t)content_length + 1);
+		if (http->body) {
+			if (recvAll(http->socketfd, http->body, content_length, 0) == content_length) {
+				http->body[content_length] = '\0';
+			} else {
+				free(http->body);
+				http->body = NULL;
+			}
+		}
 	}
 }
 

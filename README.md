@@ -7,14 +7,14 @@ Example Usage
 
 int main(void) {
     myHTTP http = {0};
-    const char* body = "hello po <h1>bro</h1>\n";
+    const char* body = "my body content...\n";
 
     // either initialize connection from library, 
     // or just do http.socketfd = (your socketFD);
-    myHTTP_init_connection(&http, "127.0.0.1", "6767");
+    myHTTP_init_connection(&http, "http://httpbin.org", "80");
     // http.socketfd = (mySocketFD);
 
-    myHTTP_req_start(&http, myHTTP_METHOD_GET , "/", "HTTP/1.1"); // start line
+    myHTTP_req_start(&http, myHTTP_METHOD_GET , "/post", "HTTP/1.1"); // start line
     {
         myHTTP_req_header(&http, "myKey", "myValue"); // header to send
         myHTTP_req_header(&http, "Hello", "Hi");      // header to send
