@@ -2,12 +2,11 @@
 #include "myHTTP.h"
 
 int main(void) {
-	myHTTP http = {0};
-	const char* body = "hello po\n";
+    myHTTP http = {0};
+    const char* body = "my body content...\n";
 
 	const char* host = "httpbin.org";
-	if (!myHTTP_init_connection(&http, host, "80"))
-		return EXIT_FAILURE;
+    myHTTP_init_connection(&http, host, "80"); // returns true on success
 
 	myHTTP_req_start(&http, myHTTP_METHOD_POST, "/post", "HTTP/1.1");
 	{
