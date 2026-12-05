@@ -19,12 +19,14 @@ int main(void) {
         myHTTP_req_header(&http, "myKey", "myValue"); // header to send
         myHTTP_req_header(&http, "Hello", "Hi");      // header to send
         myHTTP_req_header(&http, "Bro", "Yo");        // header to send
-        myHTTP_req_header_content_len(&http, strlen(body)); // optionally pass the Content-Length: (size_t) len
+        myHTTP_req_header_content_len(&http, strlen(body)); // optionally pass the 
+                                                            // Content-Length: (size_t) len
         myHTTP_req_header_end(&http);                 // end with extra "\r\n"
 
         myHTTP_req_body(&http, (char*)body);          // pass body data
     }
-    myHTTP_req_end(&http);                            // this then fills the contents within http (see struct definition)
+    myHTTP_req_end(&http);                            // this then fills the contents 
+                                                      // within http (see struct definition)
 
     {
         // HTTP/1.1 200 OK
@@ -40,7 +42,8 @@ int main(void) {
             fprintf(stdout, "body:\n%s\n", http.body);
     }
 
-    myHTTP_free_res(http); // frees the contents of the response, but still keeps connection
+    myHTTP_free_res(http); // frees the contents of the response,
+                           // but still keeps connection
 
     return 0;
 }
