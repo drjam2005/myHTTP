@@ -15,6 +15,11 @@ int main(void) {
     // http.socketfd = (mySocketFD);
 
     myHTTP_req_start(&http, myHTTP_METHOD_GET , "/post", "HTTP/1.1"); // start line
+    // one can also optionally send params by appending it with "key=value"...
+    // myHTTP_req_start(&http, myHTTP_METHOD_GET , "/post", "HTTP/1.1", "key1=value1", "key2=value2", ...); 
+    // or just append them straight to the target
+    // myHTTP_req_start(&http, myHTTP_METHOD_GET , "/post?key1=value1&key2=value2", "HTTP/1.1");
+    // but not both!
     {
         myHTTP_req_header(&http, "myKey", "myValue"); // header to send
         myHTTP_req_header(&http, "Hello", "Hi");      // header to send

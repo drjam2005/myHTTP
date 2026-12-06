@@ -19,7 +19,7 @@
 typedef struct {
 	char* key;
 	char* value;
-} Header;
+} myHTTP_Header;
 
 typedef struct {
 	int socketfd;
@@ -31,7 +31,7 @@ typedef struct {
 	char* reason_phrase;
 
 	// headers
-	Header* headers;
+	myHTTP_Header* headers;
 	size_t header_count;
 
 	// body
@@ -45,8 +45,8 @@ typedef enum {
 	myHTTP_METHOD_COUNT
 } myHTTP_METHOD;
 
-static ssize_t recvAll(int socketfd, void* buffer, size_t expectedSize, int flags);
-static ssize_t sendAll(int socketfd, const void* buffer, size_t expectedSize, int flags);
+static ssize_t myHTTP_recvAll(int socketfd, void* buffer, size_t expectedSize, int flags);
+static ssize_t myHTTP_sendAll(int socketfd, const void* buffer, size_t expectedSize, int flags);
 
 static bool myHTTP_send_cstr_sized(myHTTP* http, const char* str, size_t size);
 static bool myHTTP_send_cstr(myHTTP* http, const char* str);
@@ -57,7 +57,10 @@ static char *myHTTP_TextFormat(const char *fmt, ...);
 bool myHTTP_init_connection(myHTTP* http, const char* addr, const char* port);
 bool myHTTP_close_connection(myHTTP* http);
 
-void myHTTP_req_start(myHTTP* http, myHTTP_METHOD method, const char* target, const char* protocol);
+void myHTTP_req_start_f(myHTTP* http, myHTTP_METHOD method, const char* target, const char* protocol, size_t querieCount, const char** queries);
+#define myHTTP_req_start(http, method, target, protocol, ...) \
+    myHTTP_req_start_f(http, method, target, protocol, sizeof((const char*[]){__VA_ARGS__}) / sizeof(const char*), (const char*[]){__VA_ARGS__})
+
 void myHTTP_req_end(myHTTP* http);
 
 void myHTTP_req_header(myHTTP* http, const char* key, const char* value);
@@ -128,8 +131,16 @@ bool myHTTP_close_connection(myHTTP* http) {
 	return close(http->socketfd) != -1;
 }
 
-void myHTTP_req_start(myHTTP* http, myHTTP_METHOD method, const char* target, const char* protocol) {
-	char* buffer = myHTTP_TextFormat("%s %s %s\r\n", myHTTP_method_as_cstr(method), target, protocol);
+void myHTTP_req_start_f(myHTTP* http, myHTTP_METHOD method, const char* target, const char* protocol, size_t queryCount, const char** queries) {
+	char* buffer = myHTTP_TextFormat("%s %s", myHTTP_method_as_cstr(method), target);
+	if(queryCount) buffer = myHTTP_TextFormat("%s?", buffer);
+	for(int i = 0; i < queryCount; ++i) {
+		buffer = myHTTP_TextFormat("%s%s%s", buffer, queries[i], (i + 1 == queryCount) ? myHTTP_TextFormat(" %s", protocol) : "&");
+	}
+	if(!queryCount) buffer = myHTTP_TextFormat("%s %s", buffer, protocol);
+	buffer = myHTTP_TextFormat("%s\r\n", buffer);
+
+	fprintf(stdout, "buff: %s\n", buffer);
 	myHTTP_send_cstr(http, buffer);
 	free(buffer);
 }
@@ -222,7 +233,7 @@ void myHTTP_req_end(myHTTP* http) {
 
 				size_t valueLen = lineEnd - valueStart;
 
-				Header header = {0};
+				myHTTP_Header header = {0};
 				header.key = strndup(lineStart, keyLen);
 				header.value = strndup(valueStart, valueLen);
 
@@ -232,7 +243,7 @@ void myHTTP_req_end(myHTTP* http) {
 					break;
 				}
 
-				http->headers = (Header*)reallocarray(http->headers, http->header_count + 1, sizeof(Header));
+				http->headers = (myHTTP_Header*)reallocarray(http->headers, http->header_count + 1, sizeof(myHTTP_Header));
 				http->headers[http->header_count++] = header;
 
 				lineIndex += lineEndSize + 2;
@@ -243,7 +254,7 @@ void myHTTP_req_end(myHTTP* http) {
 	if (bodyExists && content_length >= 0) {
 		http->body = (char*)malloc((size_t)content_length + 1);
 		if (http->body) {
-			if (recvAll(http->socketfd, http->body, content_length, 0) == content_length) {
+			if (myHTTP_recvAll(http->socketfd, http->body, content_length, 0) == content_length) {
 				http->body[content_length] = '\0';
 			} else {
 				free(http->body);
@@ -274,7 +285,7 @@ void myHTTP_req_body(myHTTP* http, char* data) {
 
 // helper functions
 
-static ssize_t recvAll(int socketfd, void* buffer, size_t expectedSize, int flags) {
+static ssize_t myHTTP_recvAll(int socketfd, void* buffer, size_t expectedSize, int flags) {
 	size_t currentRecievedSize = 0;
 
 	while(currentRecievedSize < expectedSize) {
@@ -297,7 +308,7 @@ static ssize_t recvAll(int socketfd, void* buffer, size_t expectedSize, int flag
 	return currentRecievedSize;
 }
 
-static ssize_t sendAll(int socketfd, const void* buffer, size_t expectedSize, int flags) {
+static ssize_t myHTTP_sendAll(int socketfd, const void* buffer, size_t expectedSize, int flags) {
 	size_t currentSentSize = 0;
 #ifdef MSG_NOSIGNAL
 	flags |= MSG_NOSIGNAL;
@@ -317,7 +328,7 @@ static ssize_t sendAll(int socketfd, const void* buffer, size_t expectedSize, in
 }
 
 static bool myHTTP_send_cstr_sized(myHTTP* http, const char* str, size_t size) {
-	return sendAll(http->socketfd, str, size, 0) == size;
+	return myHTTP_sendAll(http->socketfd, str, size, 0) == size;
 }
 
 static bool myHTTP_send_cstr(myHTTP* http, const char* str) {

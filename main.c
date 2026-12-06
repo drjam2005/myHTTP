@@ -3,11 +3,11 @@
 
 int main(void) {
     myHTTP http = {0};
-    const char* body = "my body content...\n";
 
 	const char* host = "httpbin.org";
     myHTTP_init_connection(&http, host, "80"); // returns true on success
 
+    const char* body = "my body content...\n";
 	myHTTP_req_start(&http, myHTTP_METHOD_POST, "/post", "HTTP/1.1");
 	{
 		myHTTP_req_header(&http, "Host", host);
