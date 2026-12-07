@@ -140,7 +140,6 @@ void myHTTP_req_start_f(myHTTP* http, myHTTP_METHOD method, const char* target, 
 	if(!queryCount) buffer = myHTTP_TextFormat("%s %s", buffer, protocol);
 	buffer = myHTTP_TextFormat("%s\r\n", buffer);
 
-	fprintf(stdout, "buff: %s\n", buffer);
 	myHTTP_send_cstr(http, buffer);
 	free(buffer);
 }
